@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProductionX | Predict & Earn</title>
+    
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+
+    <style>
+        :root {
+            --bg: #060709; --surface: #121214; --primary: #10B981;
+            --primary-glow: rgba(16, 185, 129, 0.3); --text-main: #FFFFFF;
+            --text-muted: #8E9BAE; --border: rgba(255, 255, 255, 0.08); --radius: 24px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text-main); display: flex; justify-content: center; overflow: hidden; }
+        .app-container { width: 100%; max-width: 450px; height: 100vh; background: var(--bg); position: relative; display: flex; flex-direction: column; }
+
+        /* Stylish Header */
+        .brand-header { padding: 20px 20px 10px; display: flex; align-items: center; justify-content: space-between; }
+        .brand-name { font-family: 'Orbitron', sans-serif; font-size: 24px; font-weight: 800; background: linear-gradient(135deg, #10B981 0%, #3DF230 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 8px var(--primary-glow)); }
+        .bell-btn { width: 42px; height: 42px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; display: flex; justify-content: center; align-items: center; color: var(--primary); cursor: pointer; position: relative; }
+        .notif-badge { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; background: #ff4d4d; border-radius: 50%; display: none; box-shadow: 0 0 10px #ff4d4d; }
+
+        /* Screens */
+        .screen { display: none; padding: 0 20px 20px; height: 100%; overflow-y: auto; padding-bottom: 110px; animation: fadeIn 0.4s ease; }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; } }
+
+        /* UI Elements */
+        .balance-card { background: linear-gradient(135deg, #121214 0%, #060709 100%); padding: 40px 25px; border-radius: var(--radius); text-align: center; border: 1px solid var(--border); margin-top: 10px; }
+        .balance-card h1 { font-size: 42px; margin-top: 10px; font-weight: 800; color: var(--primary); }
+        .btn-primary { background: var(--primary); color: #000; padding: 16px; border-radius: 15px; font-weight: 700; border: none; cursor: pointer; width: 100%; font-size: 16px; transition: 0.3s; }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Stylish Upload Area */
+        .upload-label { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface); border: 2px dashed var(--border); border-radius: 15px; padding: 25px; cursor: pointer; margin-bottom: 15px; transition: 0.3s; text-align: center; }
+        .upload-label i { font-size: 28px; color: var(--primary); margin-bottom: 8px; }
+        #file-preview { width: 100%; max-height: 150px; border-radius: 10px; margin-top: 15px; display: none; object-fit: contain; }
+
+        .input-field { width: 100%; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 15px; color: #fff; margin-bottom: 15px; outline: none; }
+        
+        /* Lists & Transactions */
+        .menu-list { background: var(--surface); border-radius: 20px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 20px; }
+        .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--border); cursor: pointer; }
+        .trx-item { background: var(--surface); padding: 15px; border-radius: 18px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+
+        /* Long TextRestoration */
+        .long-text { font-size: 13px; color: var(--text-muted); line-height: 1.7; text-align: justify; padding-bottom: 20px; }
+        .long-text h3 { color: #fff; margin: 20px 0 10px 0; border-left: 3px solid var(--primary); padding-left: 10px; }
+
+        /* Game Cards */
+        .game-card { position: relative; height: 180px; border-radius: 25px; overflow: hidden; margin-bottom: 20px; border: 1px solid var(--border); cursor: pointer; }
+        .game-card img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.4); }
+        .game-card .overlay { position: absolute; inset: 0; padding: 20px; display: flex; flex-direction: column; justify-content: flex-end; background: linear-gradient(to top, #000, transparent); }
+
+        /* Bottom Nav */
+        .bottom-nav { position: absolute; bottom: 0; width: 100%; background: rgba(10, 11, 13, 0.98); display: flex; justify-content: space-around; padding: 15px 0 35px 0; border-top: 1px solid var(--border); z-index: 1000; }
+        .nav-item { text-decoration: none; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10px; font-weight: 600; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item i { font-size: 22px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- HEADER -->
+        <div class="brand-header">
+            <div class="brand-name">ProductionX</div>
+            <div class="bell-btn" onclick="navigate('scr-notifications')">
+                <i class="fa-solid fa-bell"></i>
+                <div id="notif-dot" class="notif-badge"></div>
+            </div>
+        </div>
+
+        <!-- 1. HOME -->
+        <div id="scr-home" class="screen active">
+            <div class="balance-card">
+                <span style="font-size: 11px; letter-spacing: 1px;">AVAILABLE BALANCE</span>
+                <h1 id="h-bal">Rs. 0</h1>
+                <button class="btn-primary" onclick="navigate('scr-deposit')" style="width:auto; padding: 10px 30px; margin-top: 20px;">Add Funds</button>
+            </div>
+            <h3 style="font-size: 16px; margin: 20px 0 15px;">Recent Activity</h3>
+            <div id="trx-list"></div>
+        </div>
+
+        <!-- 2. MARKET (GAMES) -->
+        <div id="scr-games" class="screen">
+            <h2 style="margin-bottom: 20px;">Trading Market</h2>
+            <div id="games-list">
+                <p style="text-align:center; color:gray; font-size:12px; margin-top:50px;">Waiting for Admin to list games...</p>
+            </div>
+        </div>
+
+        <!-- 3. DEPOSIT -->
+        <div id="scr-deposit" class="screen">
+            <div style="display: flex; align-items: center; margin-bottom: 20px;">
+                <i class="fa-solid fa-chevron-left" onclick="navigate('scr-home')"></i>
+                <h3 style="margin-left: 20px;">Add Funds</h3>
+            </div>
+            <div style="background: rgba(16, 185, 129, 0.05); border: 1px dashed var(--primary); padding: 15px; border-radius: 15px; text-align: center; margin-bottom: 20px;">
+                <p>Transfer to Account: <b>03163228012</b></p>
+                <small>JazzCash / Easypaisa</small>
+            </div>
+            <input type="number" id="d-amt" class="input-field" placeholder="Amount Sent">
+            <input type="text" id="d-tid" class="input-field" placeholder="Transaction ID (TID)">
+            
+            <input type="file" id="d-file" accept="image/*" style="display: none;" onchange="previewImage(this)">
+            <label for="d-file" class="upload-label">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span id="file-status">Upload Screenshot</span>
+                <img id="file-preview">
+            </label>
+            <button class="btn-primary" id="d-btn" onclick="handleDeposit()">Verify Payment</button>
+        </div>
+
+        <!-- 4. NOTIFICATIONS -->
+        <div id="scr-notifications" class="screen">
+            <div style="display: flex; align-items: center; margin-bottom: 20px;"><i class="fa-solid fa-chevron-left" onclick="navigate('scr-home')"></i><h3 style="margin-left: 20px;">Updates</h3></div>
+            <div id="notif-list"></div>
+        </div>
+
+        <!-- 5. PLAY SCREEN -->
+        <div id="scr-play" class="screen">
+            <div style="display: flex; align-items: center; margin-bottom: 25px;"><i class="fa-solid fa-chevron-left" onclick="navigate('scr-games')"></i><h3 id="p-title" style="margin-left: 15px;">Analysis</h3></div>
+            <div id="team-opts" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;"></div>
+            <input type="number" id="p-amt" class="input-field" placeholder="Bet Amount (Min 50)">
+            <button id="p-btn" class="btn-primary" onclick="submitPrediction()">Confirm Prediction</button>
+        </div>
+
+        <!-- 6. SETTINGS -->
+        <div id="scr-settings" class="screen">
+            <h2 style="margin-bottom: 20px;">Settings</h2>
+            <div class="menu-list">
+                <div class="menu-item" onclick="navigate('scr-withdraw')"><span>Withdrawal Hub</span><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="navigate('scr-privacy')"><span>Privacy Policy</span><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="navigate('scr-terms')"><span>Terms & Conditions</span><i class="fa-solid fa-chevron-right"></i></div>
+            </div>
+            <div style="background: var(--surface); padding: 25px; border-radius: 20px; text-align: center; border: 1px solid var(--border);">
+                <i class="fa-brands fa-whatsapp" style="font-size: 35px; color: #25D366; margin-bottom: 10px;"></i>
+                <h4>WhatsApp Support</h4>
+                <a href="https://wa.me/923163228012" style="display: block; background: #25D366; color: white; text-decoration: none; padding: 12px; border-radius: 12px; font-weight: 700; margin-top: 15px;">Open Chat</a>
+            </div>
+        </div>
+
+        <!-- 7. PRIVACY POLICY (LONG TEXT) -->
+        <div id="scr-privacy" class="screen">
+            <div style="display: flex; align-items: center; margin-bottom: 25px;"><i class="fa-solid fa-chevron-left" onclick="navigate('scr-settings')"></i><h3 style="margin-left: 20px;">Privacy Policy</h3></div>
+            <div class="long-text">
+                <h3>1. Data Security</h3>
+                <p>Hum aapka mobile number aur financial data (Easypaisa/JazzCash) sirf verification ke liye store karte hain. Aapka data 100% encrypted aur mehfooz hai.</p>
+                <h3>2. Information Usage</h3>
+                <p>Aapke transaction aur game records sirf aapki activity behtar banane ke liye use hotay hain. Hum personal info share nahi karte.</p>
+                <h3>3. Financial Risk</h3>
+                <p>Prediction games mein mali khatrat (financial risk) shamil hai. ProductionX kisi bhi nuqsan ka zimmedar nahi hoga.</p>
+            </div>
+        </div>
+
+        <!-- 8. TERMS & CONDITIONS (LONG TEXT) -->
+        <div id="scr-terms" class="screen">
+            <div style="display: flex; align-items: center; margin-bottom: 25px;"><i class="fa-solid fa-chevron-left" onclick="navigate('scr-settings')"></i><h3 style="margin-left: 20px;">Terms & Conditions</h3></div>
+            <div class="long-text">
+                <h3>1. Account Rules</h3>
+                <p>Aik user sirf aik mobile par aik account chala sakta hai. Hacking ya bots use karne par balance forfeit aur account ban ho jayega.</p>
+                <h3>2. Withdrawals</h3>
+                <p>Minimum Rs. 250 ka withdrawal allowed hai. Request approve hone mein 2 se 24 ghante lag sakte hain.</p>
+                <h3>3. Payout Validity</h3>
+                <p>Ghalat account number denay par ProductionX zimmedar nahi hoga agar payments ghalat jagah chali jayein.</p>
+            </div>
+        </div>
+
+        <!-- 9. WITHDRAW HUB -->
+        <div id="scr-withdraw" class="screen">
+            <div style="display: flex; align-items: center; margin-bottom: 30px;"><i class="fa-solid fa-chevron-left" onclick="navigate('scr-settings')"></i><h3 style="margin-left: 20px;">Withdrawal</h3></div>
+            <input type="number" id="w-amt" class="input-field" placeholder="Amount (Min 250)">
+            <input type="number" id="w-acc" class="input-field" placeholder="Easypaisa/JazzCash Number">
+            <button class="btn-primary" onclick="handleWithdraw()">Submit Payout Request</button>
+        </div>
+
+        <!-- BOTTOM NAV -->
+        <nav class="bottom-nav">
+            <a href="javascript:void(0)" class="nav-item active" onclick="navigate('scr-home', this)"><i class="fa-solid fa-house"></i><span>Home</span></a>
+            <a href="javascript:void(0)" class="nav-item" onclick="navigate('scr-games', this)"><i class="fa-solid fa-chart-line"></i><span>Market</span></a>
+            <a href="javascript:void(0)" class="nav-item" onclick="navigate('scr-settings', this)"><i class="fa-solid fa-sliders"></i><span>Settings</span></a>
+        </nav>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCCnYQs23e3trK8XY7Gtcu2eYwjAI-2yKc",
+            authDomain: "productionx-ef2c5.firebaseapp.com",
+            databaseURL: "https://productionx-ef2c5-default-rtdb.firebaseio.com",
+            projectId: "productionx-ef2c5",
+            storageBucket: "productionx-ef2c5.firebasestorage.app",
+            messagingSenderId: "931528529953",
+            appId: "1:931528529953:web:803bed8f57081b6c852b60"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const storage = firebase.storage();
+
+        let userId = localStorage.getItem('prodX_uid') || "user_" + Math.floor(Math.random()*100000);
+        localStorage.setItem('prodX_uid', userId);
+
+        let balance = 0;
+        let selectedFile = null;
+        let selectedGameId = null;
+        let selectedTeam = null;
+
+        function navigate(id, el) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(el) {
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                el.classList.add('active');
+            }
+        }
+
+        // --- LISTENERS ---
+        // 1. Balance
+        db.collection('users').doc(userId).onSnapshot(doc => {
+            if(doc.exists) {
+                balance = doc.data().balance;
+                document.getElementById('h-bal').innerText = `Rs. ${balance.toLocaleString()}`;
+            } else { db.collection('users').doc(userId).set({ balance: 0 }); }
+        });
+
+        // 2. Transactions
+        db.collection('transactions').where('userId', '==', userId).onSnapshot(snap => {
+            const list = document.getElementById('trx-list');
+            list.innerHTML = '';
+            snap.forEach(doc => {
+                const t = doc.data();
+                list.innerHTML += `<div class="trx-item"><div><h4>${t.type}</h4><small>${new Date(t.timestamp).toLocaleDateString()}</small></div><div style="text-align:right"><b>Rs. ${t.amount}</b><br><small style="color:${t.status=='pending'?'#fbbf24':'#10B981'}">${t.status}</small></div></div>`;
+            });
+        });
+
+        // 3. Games (FIXED LISTING)
+        db.collection('games').onSnapshot(snap => {
+            const list = document.getElementById('games-list');
+            list.innerHTML = '';
+            if(snap.empty) { list.innerHTML = '<p style="text-align:center; color:gray; font-size:12px; margin-top:50px;">No games available at the moment.</p>'; }
+            snap.forEach(doc => {
+                const g = doc.data();
+                list.innerHTML += `
+                    <div class="game-card" onclick="openGame('${doc.id}', '${g.title}', '${g.teamA}', '${g.teamB}')">
+                        <img src="${g.thumbnail || 'https://via.placeholder.com/400'}">
+                        <div class="overlay">
+                            <h4>${g.title}</h4>
+                            <p style="color:#10B981;font-size:11px;font-weight:700;">● LIVE MARKET</p>
+                        </div>
+                    </div>`;
+            });
+        }, (error) => { console.error("Firebase Error:", error); });
+
+        // 4. Notifications
+        db.collection('notifications').onSnapshot(snap => {
+            if(!snap.empty) document.getElementById('notif-dot').style.display = 'block';
+            const list = document.getElementById('notif-list');
+            list.innerHTML = '';
+            snap.forEach(doc => {
+                const n = doc.data();
+                list.innerHTML += `<div class="trx-item" style="display:block"><b>${n.title}</b><p style="font-size:12px;color:#8E9BAE;margin-top:5px;">${n.message}</p></div>`;
+            });
+        });
+
+        // --- FUNCTIONS ---
+        function previewImage(input) {
+            const file = input.files[0];
+            if(file) {
+                selectedFile = file;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('file-preview').src = e.target.result;
+                    document.getElementById('file-preview').style.display = 'block';
+                    document.getElementById('file-status').innerText = "Selected ✅";
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        async function handleDeposit() {
+            const amt = document.getElementById('d-amt').value;
+            const tid = document.getElementById('d-tid').value;
+            if(!amt || !tid || !selectedFile) return alert("All fields are mandatory!");
+            const btn = document.getElementById('d-btn');
+            btn.disabled = true; btn.innerText = "Processing...";
+            try {
+                const ref = storage.ref(`deposits/${userId}_${Date.now()}.jpg`);
+                await ref.put(selectedFile);
+                const url = await ref.getDownloadURL();
+                await db.collection('transactions').add({ userId, type: 'Deposit', amount: parseInt(amt), tid, screenshot: url, status: 'pending', timestamp: Date.now() });
+                alert("Deposit Proof Sent!"); navigate('scr-home');
+            } catch(e) { alert("Upload failed! Check Firebase Storage rules."); }
+            btn.disabled = false; btn.innerText = "Verify Payment";
+        }
+
+        function openGame(id, title, tA, tB) {
+            selectedGameId = id;
+            document.getElementById('p-title').innerText = title;
+            document.getElementById('team-opts').innerHTML = `
+                <div class="trx-item" style="cursor:pointer;justify-content:center;font-weight:bold" onclick="selTeam('${tA}', this)">${tA}</div>
+                <div class="trx-item" style="cursor:pointer;justify-content:center;font-weight:bold" onclick="selTeam('${tB}', this)">${tB}</div>`;
+            navigate('scr-play');
+        }
+
+        function selTeam(name, el) {
+            selectedTeam = name;
+            document.querySelectorAll('#team-opts div').forEach(d => d.style.borderColor='rgba(255,255,255,0.08)');
+            el.style.borderColor='#10B981';
+        }
+
+        async function submitPrediction() {
+            const amt = parseInt(document.getElementById('p-amt').value);
+            if(amt < 50 || !selectedTeam) return alert("Select team & min Rs. 50");
+            if(amt > balance) return alert("Low balance!");
+            await db.collection('predictions').add({ userId, gameId: selectedGameId, choice: selectedTeam, amount: amt, status: 'pending', timestamp: Date.now() });
+            await db.collection('users').doc(userId).update({ balance: balance - amt });
+            alert("Prediction Sent!"); navigate('scr-home');
+        }
+
+        async function handleWithdraw() {
+            const amt = parseInt(document.getElementById('w-amt').value);
+            const acc = document.getElementById('w-acc').value;
+            if(amt < 250 || !acc) return alert("Min 250 required!");
+            if(amt > balance) return alert("Low balance!");
+            await db.collection('transactions').add({ userId, type: 'Withdraw', amount: amt, account: acc, status: 'pending', timestamp: Date.now() });
+            await db.collection('users').doc(userId).update({ balance: balance - amt });
+            alert("Withdrawal Requested!"); navigate('scr-home');
+        }
+    </script>
+</body>
+</html>
